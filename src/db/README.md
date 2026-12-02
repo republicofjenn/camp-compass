@@ -48,3 +48,21 @@ Edit `schema.ts`, then either `npm run db:push` (POC-friendly, applies
 directly) or `npm run db:generate` (produces a versioned migration file under
 `src/db/migrations/` -- switch to this once there's real data worth
 preserving across changes).
+
+## Keeping the free-tier project from pausing
+
+Supabase pauses free projects after about a week without activity, and a
+paused database takes the whole site down (every page 500s) until someone
+clicks Resume in the dashboard. That happened twice (Sept and Nov/Dec 2026).
+
+`vercel.json` schedules a daily cron (14:17 UTC) that calls
+`/api/keepalive` (`src/app/api/keepalive/route.ts`). The route queries the
+database directly and also makes a request through Supabase's REST API --
+two independent kinds of activity, since Supabase doesn't say which one it
+counts. It requires `Authorization: Bearer $CRON_SECRET` (Vercel adds this
+automatically when the `CRON_SECRET` env var is set) and returns 500 if
+either check fails, so a dead database shows up as a failed run under
+Vercel -> project -> Cron Jobs / Logs instead of passing silently.
+
+Doesn't help if the project is already paused -- Resume it in the Supabase
+dashboard first. A paid Supabase plan removes the pausing entirely.
